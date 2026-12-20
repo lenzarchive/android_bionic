@@ -347,6 +347,8 @@ static void soinfo_free(soinfo* si) {
     return;
   }
 
+  unregister_soinfo_tls(si);
+
   if (si->base != 0 && si->size != 0) {
     if (!si->is_mapped_by_caller()) {
       munmap(reinterpret_cast<void*>(si->base), si->size);
@@ -470,17 +472,12 @@ int do_dl_iterate_phdr(int (*cb)(dl_phdr_info* info, size_t size, void* data), v
     dl_info.dlpi_phnum = si->phnum;
     dl_info.dlpi_adds = g_module_load_counter;
     dl_info.dlpi_subs = g_module_unload_counter;
-#if 0
     if (soinfo_tls* tls_module = si->get_tls()) {
       dl_info.dlpi_tls_modid = tls_module->module_id;
-      dl_info.dlpi_tls_data = get_tls_block_for_this_thread(tls_module, /*should_alloc=*/false);
     } else {
-#endif
       dl_info.dlpi_tls_modid = 0;
-      dl_info.dlpi_tls_data = nullptr;
-#if 0
     }
-#endif
+    dl_info.dlpi_tls_data = nullptr;
 
     rv = cb(&dl_info, sizeof(dl_phdr_info), data);
     if (rv != 0) {
@@ -1754,9 +1751,7 @@ bool find_libraries(android_namespace_t* ns,
     if (!si->is_linked() && !si->prelink_image()) {
       return false;
     }
-#if 0
     register_soinfo_tls(si);
-#endif
   }
 
   // Step 4: Construct the global group. Note: DF_1_GLOBAL bit of a library is
@@ -2974,7 +2969,6 @@ bool soinfo::prelink_image() {
                                   &ARM_exidx, &ARM_exidx_count);
 #endif
 
-#if 0
   TlsSegment tls_segment;
   if (__bionic_get_tls_segment(phdr, phnum, load_bias, &tls_segment)) {
     if (!__bionic_check_tls_alignment(&tls_segment.alignment)) {
@@ -2987,7 +2981,6 @@ bool soinfo::prelink_image() {
     tls_ = std::make_unique<soinfo_tls>();
     tls_->segment = tls_segment;
   }
-#endif
 
   // Extract useful information from dynamic section.
   // Note that: "Except for the DT_NULL element at the end of the array,

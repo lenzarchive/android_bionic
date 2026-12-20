@@ -380,6 +380,10 @@ static bool process_relocation_impl(Relocator& relocator, const rel_t& reloc) {
       // IHI0044F.
       DL_ERR("%s COPY relocations are not supported", relocator.si->get_realpath());
       return false;
+    case R_GENERIC_TLS_TPREL:
+      DL_ERR("TLS symbol \"%s\" referenced from \"%s\" uses the initial-exec or local-exec model, which is not supported",
+             sym_name, relocator.si->get_realpath());
+      return false;
 #if 0
     case R_GENERIC_TLS_TPREL:
       count_relocation_if<IsGeneral>(kRelocRelative);
@@ -405,6 +409,7 @@ static bool process_relocation_impl(Relocator& relocator, const rel_t& reloc) {
         *static_cast<ElfW(Addr)*>(rel_target) = tpoff;
       }
       break;
+#endif
     case R_GENERIC_TLS_DTPMOD:
       count_relocation_if<IsGeneral>(kRelocRelative);
       {
@@ -429,7 +434,6 @@ static bool process_relocation_impl(Relocator& relocator, const rel_t& reloc) {
         *static_cast<ElfW(Addr)*>(rel_target) = result;
       }
       break;
-#endif
 
 #if defined(__aarch64__)
     // Bionic currently only implements TLSDESC for arm64. This implementation should work with

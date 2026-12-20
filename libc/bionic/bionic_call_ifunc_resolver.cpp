@@ -58,7 +58,11 @@ ElfW(Addr) __bionic_call_ifunc_resolver(ElfW(Addr) resolver_addr) {
   }
   return reinterpret_cast<ifunc_resolver_t>(resolver_addr)(hwcap);
 #else
+#if defined(_WIN32)
+  typedef ElfW(Addr) (__attribute__((sysv_abi)) *ifunc_resolver_t)(void);
+#else
   typedef ElfW(Addr) (*ifunc_resolver_t)(void);
+#endif
   return reinterpret_cast<ifunc_resolver_t>(resolver_addr)();
 #endif
 }

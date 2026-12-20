@@ -31,6 +31,7 @@
 #include <stdlib.h>
 
 #include "private/bionic_elf_tls.h"
+#include "loader_tls_api.h"
 
 struct TlsModule;
 struct soinfo;
