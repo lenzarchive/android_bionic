@@ -74,6 +74,14 @@ std::string dirname(const char* path) {
 }
 
 bool normalize_path(const char* path, std::string* normalized_path) {
+#ifdef _WIN32
+  if (((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':' && path[2] == '/') {
+    std::string rest;
+    if (!normalize_path(path + 2, &rest)) return false;
+    *normalized_path = std::string(path, 2) + rest;
+    return true;
+  }
+#endif
   // Input should be an absolute path
   if (path[0] != '/') {
     PRINT("normalize_path - invalid input: \"%s\", the input path should be absolute", path);
