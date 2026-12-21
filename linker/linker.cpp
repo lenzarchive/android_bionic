@@ -2170,6 +2170,35 @@ static std::string android_dlextinfo_to_string(const android_dlextinfo* info) {
                                         info->library_namespace : nullptr);
 }
 
+#if defined(_WIN32)
+using library_load_notify_fn = int (*)(const char *, const char *, uintptr_t, uintptr_t, size_t);
+
+static library_load_notify_fn get_library_load_notify() {
+  static library_load_notify_fn fn = nullptr;
+  if (fn != nullptr)
+    return fn;
+  soinfo* libc = nullptr;
+  if (!find_loaded_library_by_soname(&g_default_namespace, "libc.so", true, &libc) || libc == nullptr)
+    return nullptr;
+  SymbolName name("mcpelauncher_on_library_loaded");
+  const ElfW(Sym)* sym = libc->find_symbol_by_name(name, nullptr);
+  if (sym == nullptr || sym->st_shndx == 0)
+    return nullptr;
+  fn = reinterpret_cast<library_load_notify_fn>(libc->resolve_symbol_address(sym));
+  return fn;
+}
+
+static void notify_library_loaded(soinfo* si) {
+  auto fn = get_library_load_notify();
+  if (fn == nullptr)
+    return;
+  fn(si->get_soname(), si->get_realpath(),
+     reinterpret_cast<uintptr_t>(si->base),
+     static_cast<uintptr_t>(si->load_bias),
+     si->size);
+}
+#endif
+
 void* do_dlopen(const char* name, int flags,
                 const android_dlextinfo* extinfo,
                 const void* caller_addr) {
@@ -2278,6 +2307,9 @@ void* do_dlopen(const char* name, int flags,
 #endif
 
   if (si != nullptr) {
+#if defined(_WIN32)
+    notify_library_loaded(si);
+#endif
     void* handle = si->to_handle();
     LD_LOG(kLogDlopen,
            "... dlopen calling constructors: realpath=\"%s\", soname=\"%s\", handle=%p",
