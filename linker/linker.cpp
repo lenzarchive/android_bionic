@@ -2197,6 +2197,25 @@ static void notify_library_loaded(soinfo* si) {
      static_cast<uintptr_t>(si->load_bias),
      si->size);
 }
+
+// Host-settable callback invoked after every library is relocated (Windows).
+// Used by mcpelauncher-core to repair PairIP-stripped PLT relocations before
+// constructors run. See libc-shim src/win32/pairip_reloc_repair.cpp.
+void (*g_linker_library_relocated_cb)(const char* soname, const char* realpath,
+                                      uintptr_t base, uintptr_t load_bias, size_t size) = nullptr;
+
+void soinfo::notify_loaded_windows(const char* soname, const char* realpath,
+                                   uintptr_t base, uintptr_t load_bias, size_t size) {
+  notify_library_loaded(this);
+  if (g_linker_library_relocated_cb != nullptr)
+    g_linker_library_relocated_cb(soname, realpath, base, load_bias, size);
+}
+
+// host_side hook registration API (see public_include/mcpelauncher/linker.h)
+void set_library_relocated_callback(void (*cb)(const char* soname, const char* realpath,
+                                               uintptr_t base, uintptr_t load_bias, size_t size)) {
+  g_linker_library_relocated_cb = cb;
+}
 #endif
 
 void* do_dlopen(const char* name, int flags,
@@ -3483,6 +3502,11 @@ bool soinfo::prelink_image() {
 }
 
 bool soinfo::link_image(const SymbolLookupList& lookup_list, soinfo* local_group_root,
+                        size_t* relro_fd_offset) {
+  return link_image(lookup_list, local_group_root, nullptr, relro_fd_offset);
+}
+
+bool soinfo::link_image(const SymbolLookupList& lookup_list, soinfo* local_group_root,
                         const android_dlextinfo* extinfo, size_t* relro_fd_offset) {
   if (is_image_linked()) {
     // already linked.
@@ -3530,6 +3554,11 @@ bool soinfo::link_image(const SymbolLookupList& lookup_list, soinfo* local_group
   if (!relocate(lookup_list)) {
     return false;
   }
+#if defined(_WIN32)
+  notify_loaded_windows(get_soname(), get_realpath(),
+                        reinterpret_cast<uintptr_t>(base),
+                        static_cast<uintptr_t>(load_bias), size);
+#endif
 
   DEBUG("[ finished linking %s ]", get_realpath());
 

@@ -271,6 +271,8 @@ struct soinfo {
   bool prelink_image();
   bool link_image(const SymbolLookupList& lookup_list, soinfo* local_group_root,
                   const android_dlextinfo* extinfo, size_t* relro_fd_offset);
+  bool link_image(const SymbolLookupList& lookup_list, soinfo* local_group_root,
+                  size_t* relro_fd_offset);
   bool protect_relro();
 
   void add_child(soinfo* child);
@@ -384,6 +386,10 @@ struct soinfo {
  private:
   bool relocate(const SymbolLookupList& lookup_list);
   bool relocate_relr();
+#if defined(_WIN32)
+  static void notify_loaded_windows(const char* soname, const char* realpath,
+                                    uintptr_t base, uintptr_t load_bias, size_t size);
+#endif
   void apply_relr_reloc(ElfW(Addr) offset);
 
   // This part of the structure is only available
