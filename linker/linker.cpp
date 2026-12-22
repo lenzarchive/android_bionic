@@ -2206,7 +2206,6 @@ void (*g_linker_library_relocated_cb)(const char* soname, const char* realpath,
 
 void soinfo::notify_loaded_windows(const char* soname, const char* realpath,
                                    uintptr_t base, uintptr_t load_bias, size_t size) {
-  notify_library_loaded(this);
   if (g_linker_library_relocated_cb != nullptr)
     g_linker_library_relocated_cb(soname, realpath, base, load_bias, size);
 }
